@@ -1,0 +1,236 @@
+--- origsrc/libdvdcss-1.6.0/src/device.c	2026-07-13 23:07:35.000000000 +0900
++++ src/libdvdcss-1.6.0/src/device.c	2026-12-23 16:05:33.404598500 +0900
+@@ -91,7 +91,7 @@ static int stream_seek  ( dvdcss_t, int
+ static int stream_read  ( dvdcss_t, void *, int );
+ static int stream_readv ( dvdcss_t, const struct iovec *, int );
+ 
+-#ifdef _WIN32
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+ static int win2k_open  ( dvdcss_t, const char * );
+ static int win2k_seek  ( dvdcss_t, int );
+ static int win2k_read  ( dvdcss_t, void *, int );
+@@ -106,7 +106,7 @@ int dvdcss_use_ioctls( dvdcss_t dvdcss )
+     if( dvdcss->p_stream )
+         return 0;
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     if( dvdcss->b_file )
+     {
+         return 0;
+@@ -358,7 +358,7 @@ int dvdcss_open_device ( dvdcss_t dvdcss
+     }
+     print_debug( dvdcss, "opening target `%s'", psz_device );
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     /* Initialize readv temporary buffer */
+     dvdcss->p_readv_buffer   = NULL;
+     dvdcss->i_readv_buf_size = 0;
+@@ -374,7 +374,7 @@ int dvdcss_open_device ( dvdcss_t dvdcss
+         return 0;
+     }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     dvdcss->b_file = 1;
+     /* If device is "X:" or "X:\", we are not actually opening a file. */
+     if (psz_device[0] && psz_device[1] == ':' &&
+@@ -419,7 +419,7 @@ int dvdcss_close_device ( dvdcss_t dvdcs
+         return 0;
+     }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     /* Free readv temporary buffer */
+     free( dvdcss->p_readv_buffer );
+     dvdcss->p_readv_buffer   = NULL;
+@@ -450,7 +450,7 @@ int dvdcss_close_device ( dvdcss_t dvdcs
+  *****************************************************************************/
+ static int libc_open ( dvdcss_t dvdcss, const char *psz_device )
+ {
+-#ifdef _WIN32
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     int wlen;
+     dvdcss->i_fd = -1;
+     wlen = MultiByteToWideChar( CP_UTF8, 0, psz_device, -1, NULL, 0 );
+@@ -477,7 +477,7 @@ static int libc_open ( dvdcss_t dvdcss,
+     return 0;
+ }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+ static int win2k_open ( dvdcss_t dvdcss, const char *psz_device )
+ {
+     HANDLE h_fd;
+@@ -618,7 +618,7 @@ static int stream_seek( dvdcss_t dvdcss,
+     return dvdcss->i_pos;
+ }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+ static int win2k_seek( dvdcss_t dvdcss, int i_blocks )
+ {
+     LARGE_INTEGER li_seek;
+@@ -727,7 +727,7 @@ static int stream_read ( dvdcss_t dvdcss
+     return i_ret_blocks;
+ }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+ static int win2k_read ( dvdcss_t dvdcss, void *p_buffer, int i_blocks )
+ {
+     DWORD i_bytes;
+@@ -843,7 +843,7 @@ static int stream_readv ( dvdcss_t dvdcs
+     return i_read / DVDCSS_BLOCK_SIZE;
+ }
+ 
+-#if defined( _WIN32 )
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+ /*****************************************************************************
+  * win2k_readv: vectored read using ReadFile for Win2K
+  *****************************************************************************/
+--- origsrc/libdvdcss-1.6.0/src/ioctl.c	2026-07-13 23:07:35.000000000 +0900
++++ src/libdvdcss-1.6.0/src/ioctl.c	2026-12-19 16:14:20.846830900 +0900
+@@ -52,6 +52,13 @@
+ #   include <sys/ioctl.h>
+ #endif
+ 
++#if defined( __CYGWIN__ )
++#   include <io.h>
++#   define W32_HDL(x) ((HANDLE) _get_osfhandle(x))
++#else
++#   define W32_HDL(x) ((HANDLE) (x))
++#endif
++
+ #ifdef DVD_STRUCT_IN_SYS_CDIO_H
+ #   include <sys/cdio.h>
+ #endif
+@@ -197,7 +204,7 @@ int ioctl_ReadCopyright( int i_fd, int i
+     sptd.Cdb[ 6 ] = i_layer;
+     sptd.Cdb[ 7 ] = DVD_STRUCT_COPYRIGHT;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_SCSI_PASS_THROUGH_DIRECT,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_SCSI_PASS_THROUGH_DIRECT,
+                              &sptd, sizeof( SCSI_PASS_THROUGH_DIRECT ),
+                              &sptd, sizeof( SCSI_PASS_THROUGH_DIRECT ),
+                              &tmp, NULL ) ? 0 : -1;
+@@ -322,7 +329,7 @@ int ioctl_ReadDiscKey( int i_fd, const i
+     key->KeyType    = DvdDiskKey;
+     key->KeyFlags   = 0;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     if( i_ret < 0 )
+@@ -458,7 +465,7 @@ int ioctl_ReadTitleKey( int i_fd, const
+     key->Parameters.TitleOffset.QuadPart = (LONGLONG) i_pos *
+                                            DVDCSS_BLOCK_SIZE;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     memcpy( p_key, key->KeyData, DVD_KEY_SIZE );
+@@ -567,7 +574,7 @@ int ioctl_ReportAgid( int i_fd, int *pi_
+ #elif defined( _WIN32 )
+     DWORD tmp = 0;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_START_SESSION, &tmp, 4,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_START_SESSION, &tmp, 4,
+                              pi_agid, sizeof( *pi_agid ), &tmp, NULL ) ? 0 : -1;
+ 
+ #elif defined( __QNXNTO__ )
+@@ -670,7 +677,7 @@ int ioctl_ReportChallenge( int i_fd, con
+     key->KeyType    = DvdChallengeKey;
+     key->KeyFlags   = 0;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     if( i_ret < 0 )
+@@ -781,7 +788,7 @@ int ioctl_ReportASF( int i_fd, int *pi_a
+     keyData = (PDVD_ASF)key->KeyData;
+     keyData->SuccessFlag = *pi_asf;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     if( i_ret < 0 )
+@@ -892,7 +899,7 @@ int ioctl_ReportKey1( int i_fd, const in
+     key->KeyType    = DvdBusKey1;
+     key->KeyFlags   = 0;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     memcpy( p_key, key->KeyData, DVD_KEY_SIZE );
+@@ -980,7 +987,7 @@ int ioctl_InvalidateAgid( int i_fd, int
+ #elif defined( _WIN32 )
+     DWORD tmp;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_END_SESSION,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_END_SESSION,
+                 pi_agid, sizeof( *pi_agid ), NULL, 0, &tmp, NULL ) ? 0 : -1;
+ 
+ #elif defined( __QNXNTO__ )
+@@ -1067,7 +1074,7 @@ int ioctl_ReadCPRMMediaId(int i_fd,int *
+     sptd.Cdb[7]  = CPRM_STRUCT_MEDIA_ID;
+     sptd.Cdb[10] = *p_agid << 6;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_SCSI_PASS_THROUGH_DIRECT,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_SCSI_PASS_THROUGH_DIRECT,
+                              &sptd, sizeof( sptd ),
+                              &sptd, sizeof( sptd ),
+                              &tmp, NULL ) ? 0 : -1;
+@@ -1240,7 +1247,7 @@ int ioctl_ReadCPRMMKBPack(int i_fd, int
+     sptd.Cdb[7]  = CPRM_STRUCT_MKB;
+     sptd.Cdb[10] = *p_agid << 6;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_SCSI_PASS_THROUGH_DIRECT,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_SCSI_PASS_THROUGH_DIRECT,
+                              &sptd, sizeof( sptd ),
+                              &sptd, sizeof( sptd ),
+                              &tmp, NULL ) ? 0 : -1;
+@@ -1357,7 +1364,7 @@ int ioctl_SendChallenge( int i_fd, const
+ 
+     memcpy( key->KeyData, p_challenge, DVD_CHALLENGE_SIZE );
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_SEND_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_SEND_KEY, key,
+              key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+ #elif defined( __QNXNTO__ )
+@@ -1468,7 +1475,7 @@ int ioctl_SendKey2( int i_fd, const int
+ 
+     memcpy( key->KeyData, p_key, DVD_KEY_SIZE );
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_SEND_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_SEND_KEY, key,
+              key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+ #elif defined( __QNXNTO__ )
+@@ -1585,7 +1592,7 @@ int ioctl_ReportRPC( int i_fd, int *p_ty
+     key->KeyType    = DvdGetRpcKey;
+     key->KeyFlags   = 0;
+ 
+-    i_ret = DeviceIoControl( (HANDLE) i_fd, IOCTL_DVD_READ_KEY, key,
++    i_ret = DeviceIoControl( W32_HDL( i_fd ), IOCTL_DVD_READ_KEY, key,
+             key->KeyLength, key, key->KeyLength, &tmp, NULL ) ? 0 : -1;
+ 
+     if( i_ret < 0 )
+--- origsrc/libdvdcss-1.6.0/src/libdvdcss.h	2026-07-13 23:07:35.000000000 +0900
++++ src/libdvdcss-1.6.0/src/libdvdcss.h	2026-12-23 16:04:23.000427100 +0900
+@@ -85,7 +85,7 @@ struct dvdcss_s
+     /* 0 - None, 1 - CPPM, 2 - CPRM */
+     int    media_type;
+ 
+-#ifdef _WIN32
++#if defined( _WIN32 ) && !defined( __CYGWIN__ )
+     int    b_file;
+     char * p_readv_buffer;
+     int    i_readv_buf_size;
